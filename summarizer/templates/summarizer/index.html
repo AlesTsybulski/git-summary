@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RepoLens — GitHub Project Summarizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&family=Figtree:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:           oklch(0.11 0.012 48);
+            --surface:      oklch(0.17 0.010 48);
+            --surface-2:    oklch(0.22 0.010 48);
+            --border:       oklch(0.28 0.008 48);
+            --border-focus: oklch(0.46 0.016 58);
+            --text-1:       oklch(0.93 0.010 80);
+            --text-2:       oklch(0.65 0.020 72);
+            --text-3:       oklch(0.43 0.014 65);
+            --accent:       oklch(0.76 0.16 58);
+            --accent-dim:   oklch(0.22 0.055 58);
+            --accent-text:  oklch(0.14 0.020 48);
+            --green:        oklch(0.68 0.13 148);
+            --green-dim:    oklch(0.19 0.048 148);
+            --red:          oklch(0.62 0.18 25);
+            --red-dim:      oklch(0.19 0.058 25);
+            --yellow:       oklch(0.78 0.14 90);
+            --yellow-dim:   oklch(0.21 0.050 85);
+
+            --r-sm: 6px;
+            --r-md: 10px;
+            --r-lg: 16px;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text-1);
+            font-family: 'Figtree', sans-serif;
+            font-size: 16px;
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 64px 24px 80px;
+        }
+
+        .page {
+            width: 100%;
+            max-width: 660px;
+        }
+
+        /* ── Header ── */
+        header { margin-bottom: 48px; }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            background: var(--accent-dim);
+            border-radius: var(--r-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .brand-icon svg { width: 20px; height: 20px; fill: var(--accent); }
+
+        .brand-name {
+            font-family: 'Exo 2', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: var(--text-1);
+        }
+
+        .brand-name span { color: var(--accent); }
+
+        header p {
+            color: var(--text-2);
+            font-size: 0.9375rem;
+            max-width: 54ch;
+            line-height: 1.65;
+        }
+
+        /* ── Form card ── */
+        .form-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r-lg);
+            padding: 32px;
+            margin-bottom: 24px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 16px;
+            align-items: end;
+            margin-bottom: 24px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-3);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        input {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--r-sm);
+            color: var(--text-1);
+            font-family: 'Figtree', sans-serif;
+            font-size: 0.9375rem;
+            padding: 10px 13px;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            outline: none;
+            width: 100%;
+        }
+
+        input::placeholder { color: var(--text-3); }
+
+        input:focus {
+            border-color: var(--border-focus);
+            box-shadow: 0 0 0 3px oklch(0.46 0.016 58 / 0.18);
+        }
+
+        .slash {
+            color: var(--text-3);
+            font-size: 1.3rem;
+            font-weight: 300;
+            padding-bottom: 10px;
+            user-select: none;
+        }
+
+        .analyze-btn {
+            width: 100%;
+            padding: 13px 24px;
+            background: var(--accent);
+            color: var(--accent-text);
+            border: none;
+            border-radius: var(--r-sm);
+            font-family: 'Exo 2', sans-serif;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+
+        .analyze-btn:hover:not(:disabled) { opacity: 0.87; }
+        .analyze-btn:active:not(:disabled) { transform: scale(0.996); }
+        .analyze-btn:disabled { opacity: 0.40; cursor: not-allowed; }
+
+        /* ── Loader ── */
+        .loader {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 48px 0;
+            color: var(--text-2);
+            font-size: 0.9375rem;
+        }
+
+        .loader.visible { display: flex; }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Error ── */
+        .error-box {
+            display: none;
+            background: var(--red-dim);
+            border: 1px solid oklch(0.62 0.18 25 / 0.30);
+            border-radius: var(--r-md);
+            padding: 14px 20px;
+            color: oklch(0.83 0.10 22);
+            font-size: 0.9375rem;
+            margin-bottom: 24px;
+        }
+
+        .error-box.visible { display: block; }
+
+        /* ── Results ── */
+        #results {
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        #results.visible { display: flex; }
+
+        .result-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r-lg);
+            padding: 24px;
+            opacity: 0;
+            transform: translateY(14px);
+            transition: opacity 0.32s ease-out, transform 0.32s ease-out;
+        }
+
+        .result-card.in { opacity: 1; transform: translateY(0); }
+
+        .card-label {
+            font-size: 0.73rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--text-3);
+            margin-bottom: 14px;
+        }
+
+        /* ── Badges ── */
+        .badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 13px;
+            border-radius: 99px;
+            font-family: 'Exo 2', sans-serif;
+            font-size: 0.8125rem;
+            font-weight: 600;
+        }
+
+        .badge-type {
+            background: var(--accent-dim);
+            color: var(--accent);
+        }
+
+        .badge-activity.high   { background: var(--green-dim);  color: var(--green); }
+        .badge-activity.medium { background: var(--yellow-dim); color: var(--yellow); }
+        .badge-activity.low    { background: var(--surface-2);  color: var(--text-2); }
+
+        .activity-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .badge-activity.high   .activity-dot { background: var(--green);  animation: pulse-green 1.9s ease-in-out infinite; }
+        .badge-activity.medium .activity-dot { background: var(--yellow); }
+        .badge-activity.low    .activity-dot { background: var(--text-3); }
+
+        @keyframes pulse-green {
+            0%, 100% { opacity: 1;   box-shadow: 0 0 0 0   oklch(0.68 0.13 148 / 0); }
+            50%       { opacity: 0.7; box-shadow: 0 0 0 4px oklch(0.68 0.13 148 / 0.28); }
+        }
+
+        /* ── Pills ── */
+        .pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .pill {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: var(--r-sm);
+            padding: 4px 11px;
+            font-family: 'Exo 2', sans-serif;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--text-2);
+        }
+
+        /* ── Summary ── */
+        .summary-text {
+            color: var(--text-1);
+            font-size: 0.9375rem;
+            line-height: 1.75;
+            max-width: 65ch;
+        }
+
+        /* ── Highlights ── */
+        .highlights-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .highlights-list li {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            color: var(--text-1);
+            font-size: 0.9375rem;
+            line-height: 1.65;
+        }
+
+        .highlights-list li::before {
+            content: '';
+            flex-shrink: 0;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            margin-top: 9px;
+        }
+
+        /* ── Footer ── */
+        footer {
+            margin-top: 64px;
+            color: var(--text-3);
+            font-size: 0.8125rem;
+            text-align: center;
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 500px) {
+            body { padding: 40px 16px 64px; }
+            .form-row { grid-template-columns: 1fr; }
+            .slash { display: none; }
+            .form-card { padding: 24px 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+
+        <header>
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M10 0C4.477 0 0 4.477 0 10c0 4.418 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0110 4.836c.85.004 1.705.115 2.504.337 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.578.688.48C17.137 18.163 20 14.418 20 10c0-5.523-4.477-10-10-10z"/>
+                    </svg>
+                </div>
+                <span class="brand-name">Repo<span>Lens</span></span>
+            </div>
+            <p>Enter a GitHub repository below and get an instant, plain-English summary — no code reading required.</p>
+        </header>
+
+        <div class="form-card">
+            <div class="form-row">
+                <div class="field">
+                    <label for="owner">GitHub Owner</label>
+                    <input type="text" id="owner" placeholder="e.g. django" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="slash">/</div>
+                <div class="field">
+                    <label for="repo">Repository</label>
+                    <input type="text" id="repo" placeholder="e.g. django" autocomplete="off" spellcheck="false">
+                </div>
+            </div>
+            <button class="analyze-btn" id="analyzeBtn">Analyze Repository</button>
+        </div>
+
+        <div class="error-box" id="errorBox"></div>
+
+        <div class="loader" id="loader">
+            <div class="spinner"></div>
+            Fetching and analyzing repository…
+        </div>
+
+        <div id="results">
+            <div class="result-card" id="cardMeta">
+                <div class="card-label">Overview</div>
+                <div class="badges-row" id="badgesRow"></div>
+            </div>
+            <div class="result-card" id="cardStack">
+                <div class="card-label">Tech Stack</div>
+                <div class="pills" id="pillsRow"></div>
+            </div>
+            <div class="result-card" id="cardSummary">
+                <div class="card-label">Summary</div>
+                <p class="summary-text" id="summaryText"></p>
+            </div>
+            <div class="result-card" id="cardHighlights">
+                <div class="card-label">Highlights</div>
+                <ul class="highlights-list" id="highlightsList"></ul>
+            </div>
+        </div>
+
+        <footer>RepoLens &mdash; AI-powered GitHub analysis for HR teams</footer>
+
+    </div>
+
+    <script>
+        const btn        = document.getElementById('analyzeBtn');
+        const ownerInput = document.getElementById('owner');
+        const repoInput  = document.getElementById('repo');
+        const loader     = document.getElementById('loader');
+        const errorBox   = document.getElementById('errorBox');
+        const results    = document.getElementById('results');
+        const cards      = document.querySelectorAll('.result-card');
+
+        function setLoading(on) {
+            btn.disabled    = on;
+            btn.textContent = on ? 'Analyzing…' : 'Analyze Repository';
+            loader.classList.toggle('visible', on);
+        }
+
+        function showError(msg) {
+            errorBox.textContent = msg;
+            errorBox.classList.add('visible');
+        }
+
+        function hideError() {
+            errorBox.classList.remove('visible');
+        }
+
+        function animateIn() {
+            cards.forEach((card, i) => {
+                card.classList.remove('in');
+                setTimeout(() => card.classList.add('in'), i * 75);
+            });
+        }
+
+        function render(data) {
+            // Overview badges
+            const badgesRow = document.getElementById('badgesRow');
+            badgesRow.innerHTML = '';
+
+            if (data.project_type) {
+                const b = document.createElement('span');
+                b.className = 'badge badge-type';
+                b.textContent = data.project_type;
+                badgesRow.appendChild(b);
+            }
+
+            if (data.activity_level) {
+                const level = data.activity_level.toLowerCase();
+                const b = document.createElement('span');
+                b.className = `badge badge-activity ${level}`;
+                b.innerHTML = `<span class="activity-dot"></span>${level.charAt(0).toUpperCase() + level.slice(1)} Activity`;
+                badgesRow.appendChild(b);
+            }
+
+            // Tech stack pills
+            const pillsRow = document.getElementById('pillsRow');
+            pillsRow.innerHTML = '';
+            (data.tech_stack || []).forEach(tech => {
+                const p = document.createElement('span');
+                p.className = 'pill';
+                p.textContent = tech;
+                pillsRow.appendChild(p);
+            });
+
+            // Summary text
+            document.getElementById('summaryText').textContent = data.summary_text || '';
+
+            // Highlights
+            const list = document.getElementById('highlightsList');
+            list.innerHTML = '';
+            (data.highlights || []).forEach(h => {
+                const li = document.createElement('li');
+                li.textContent = h;
+                list.appendChild(li);
+            });
+
+            results.classList.add('visible');
+            animateIn();
+        }
+
+        async function analyze() {
+            const owner = ownerInput.value.trim();
+            const repo  = repoInput.value.trim();
+
+            if (!owner || !repo) {
+                showError('Please enter both a GitHub owner and repository name.');
+                return;
+            }
+
+            hideError();
+            results.classList.remove('visible');
+            setLoading(true);
+
+            try {
+                const res  = await fetch(`/api/summary/?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`);
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
+
+                render(data);
+            } catch (err) {
+                showError(err.message || 'Something went wrong. Please try again.');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        btn.addEventListener('click', analyze);
+        [ownerInput, repoInput].forEach(el => el.addEventListener('keydown', e => {
+            if (e.key === 'Enter') analyze();
+        }));
+    </script>
+</body>
+</html>
